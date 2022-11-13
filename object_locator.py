@@ -13,6 +13,7 @@ class ObjectLocator:
         _, input_height, input_width, _ = self.interpreter.get_input_details()[
             0]['shape']
         self.input_size = (input_height, input_width)
+        print(f"self.input_size is {self.input_size}")
         self.COLORS = np.random.randint(
             100, 255, size=(len(self.classes), 3), dtype=np.uint8)
 
