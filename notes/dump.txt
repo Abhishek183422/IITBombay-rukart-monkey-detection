@@ -1,0 +1,464 @@
+===== FILE: ./requirements.txt =====
+opencv-python==4.5.4.58
+opencv-python-headless==4.5.4.58
+tflite-runtime==2.5.0
+RPi.GPIO==0.7.1
+numpy
+pytest
+
+===== FILE: ./install.sh =====
+#!/bin/bash
+
+set -e
+
+# Function to handle errors and display an error message
+error() {
+    echo "Error: $1"
+    exit 1
+}
+
+# Update package lists and install required dependencies
+sudo apt-get update || error "Failed to update package lists"
+sudo apt-get install -y python3-venv libopencv-core4.5 libopencv-imgproc4.5 libopencv-highgui4.5 || error "Failed to install required dependencies"
+
+# Check if a virtual environment exists and remove it if necessary
+if [ -d "venv" ]; then
+    read -p "A virtual environment already exists. Do you want to remove and recreate it? [Y/n] " -n 1 -r
+    echo
+    if [[ $REPLY =~ ^[Yy]$ ]]; then
+        rm -rf venv
+    else
+        error "Aborted due to existing virtual environment"
+    fi
+fi
+
+# Set up Python virtual environment and install required Python packages
+python3 -m venv venv || error "Failed to create virtual environment"
+source venv/bin/activate
+pip3 install -r requirements.txt || error "Failed to install Python packages"
+
+# Make the start_agritech.sh script executable
+chmod +x start_agritech.sh
+
+# Create systemd service file
+sudo bash -c "cat > /etc/systemd/system/agritech.service" << EOL
+[Unit]
+Description=Agritech Monkey Detection System
+After=network.target
+
+[Service]
+User=$(whoami)
+WorkingDirectory=$(pwd)
+ExecStart=/bin/bash -c 'cd $(dirname $(readlink -f $0)) && source venv/bin/activate && ./start_agritech.sh'
+StandardOutput=inherit
+StandardError=inherit
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+EOL
+
+# Enable and start the systemd service
+sudo systemctl enable agritech.service || error "Failed to enable systemd service"
+sudo systemctl start agritech.service || error "Failed to start systemd service"
+
+# Verify that the service is running
+sudo systemctl status agritech.service || error "Systemd service not running correctly"
+
+echo "Installation and setup complete! Agritech application is now running as a systemd service."
+
+
+===== FILE: ./start_agritech.sh =====
+#!/bin/bash
+cd /path/to/agritech_project
+source venv/bin/activate
+exec python src/main.py
+
+
+===== FILE: ./README.md =====
+# Agritech Monkey Detection System
+
+This project helps Indian farmers by triggering an alert and a dummy fire shot whenever a monkey is detected in the farm. It uses a Raspberry Pi 4B, a camera module, and a custom-made hardware for making loud gunshot noises.
+
+## Prerequisites
+
+- Raspberry Pi 4B with a compatible case (optional)
+- Raspberry Pi Camera Module
+- microSD card (8GB or larger)
+- USB-C power adapter (5.1V/3A)
+- Monitor, keyboard, and mouse for Raspberry Pi setup
+- Internet connection (Wi-Fi)
+
+## Raspberry Pi Setup
+
+1. Assemble the Raspberry Pi:
+   a. Attach the Raspberry Pi to its case (if provided).
+   b. Connect the camera module to the Raspberry Pi's camera connector (CSI port).
+
+2. Install Raspberry Pi OS (formerly Raspbian) on a microSD card:
+   a. Download the Raspberry Pi Imager from the official Raspberry Pi website (https://www.raspberrypi.org/software/).
+   b. Insert a microSD card (8GB or larger) into your computer.
+   c. Open the Raspberry Pi Imager and choose the "Raspberry Pi OS (32-bit)" as the operating system.
+   d. Select the microSD card and click "Write" to flash the Raspberry Pi OS onto the card.
+
+3. Set up the Raspberry Pi:
+   a. Insert the microSD card with Raspberry Pi OS into the Raspberry Pi.
+   b. Connect the Raspberry Pi to a monitor, keyboard, and mouse.
+   c. Connect the Raspberry Pi to a power source using a USB-C power adapter (5.1V/3A).
+   d. Turn on the Raspberry Pi and follow the on-screen prompts to complete the setup process, including connecting to a Wi-Fi network.
+
+4. Enable the camera interface:
+   a. Open the Raspberry Pi Configuration tool by clicking the Raspberry icon > Preferences > Raspberry Pi Configuration.
+   b. In the "Interfaces" tab, enable the "Camera" option.
+   c. Click "OK" and reboot the Raspberry Pi when prompted.
+
+5. Prepare the Raspberry Pi for the Agritech project:
+   a. Open a terminal and install the necessary tools:
+
+   ```bash
+   sudo apt-get update
+   sudo apt-get install -y unzip zip
+
+## Agritech Project Setup
+
+1. Transfer the `agritech_project.zip` file to the Raspberry Pi. You can use a USB flash drive, email, or file-sharing services like Dropbox or Google Drive.
+2. Extract the agritech_project.zip file to a directory on the Raspberry Pi:
+    ```bash
+    unzip agritech_project.zip -d /path/to/target/directory
+    ```
+3. Change the directory to the extracted agritech_project folder:
+    ```bash
+    cd /path/to/target/directory/agritech_project
+    ```
+4. Make the install.sh script executable:
+    ```bash
+    chmod +x install.sh
+    ```
+5. Run the install.sh script to install dependencies, set up the Python virtual environment, and configure the systemd service:
+    ```bash
+    ./install.sh
+    ```
+The Agritech Monkey Detection System is now installed and running on the Raspberry Pi. If you encounter any issues during the setup process, please refer to the error messages displayed in the terminal and try to resolve the problem accordingly.
+
+===== FILE: ./src/tests/test_model_handler.py =====
+import pytest
+
+from src.model_handler import ModelHandler
+
+@pytest.fixture(scope='module')
+def model_handler():
+    return ModelHandler()
+
+def test_preprocess(model_handler):
+    import cv2
+    import numpy as np
+    img = np.random.randint(0, 256, size=(480, 640, 3), dtype=np.uint8)
+    preprocessed_img = model_handler.preprocess(img)
+    assert preprocessed_img.shape == (1, 224, 224, 3)
+    assert preprocessed_img.dtype == np.float32
+    assert np.min(preprocessed_img) >= -0.5
+    assert np.max(preprocessed_img) <= 0.5
+
+def test_postprocess(model_handler):
+    import numpy as np
+    output_data = np.random.rand(1, 1000)
+    confidence, label = model_handler.postprocess(output_data)
+    assert isinstance(confidence, float)
+    assert isinstance(label, int)
+    assert 0 <= confidence <= 1
+    assert 0 <= label < 1000
+
+
+===== FILE: ./src/camera_handler.py =====
+import cv2
+import logging
+import threading
+
+class CameraHandler:
+    def __init__(self, camera_id=0, resolution=(640, 480)):
+        self.camera_id = camera_id
+        self.resolution = resolution
+        self.cap = None
+        self.frame = None
+        self.lock = threading.Lock()
+        self.running = False
+
+        self._initialize_camera()
+        self.start_capture()
+
+    def _initialize_camera(self):
+        try:
+            self.cap = cv2.VideoCapture(self.camera_id)
+            self.cap.set(cv2.CAP_PROP_FRAME_WIDTH, self.resolution[0])
+            self.cap.set(cv2.CAP_PROP_FRAME_HEIGHT, self.resolution[1])
+            if not self.cap.isOpened():
+                raise ValueError(f"Cannot open camera {self.camera_id}")
+        except Exception as e:
+            logging.error(f"Failed to initialize the camera: {e}")
+
+    def _capture_loop(self):
+        while self.running:
+            if not self.cap:
+                logging.error("Camera not initialized, reinitializing...")
+                self._initialize_camera()
+
+            ret, frame = self.cap.read()
+
+            if not ret:
+                logging.error("Failed to capture frame, reinitializing camera...")
+                self._initialize_camera()
+            else:
+                with self.lock:
+                    self.frame = frame
+
+    def start_capture(self):
+        self.running = True
+        self.capture_thread = threading.Thread(target=self._capture_loop)
+        self.capture_thread.start()
+
+    def get_frame(self):
+        with self.lock:
+            return self.frame.copy() if self.frame is not None else None
+
+    def stop_capture(self):
+        self.running = False
+        if self.capture_thread:
+            self.capture_thread.join()
+
+    def release(self):
+        self.stop_capture()
+        if self.cap:
+            self.cap.release()
+            self.cap = None
+
+
+===== FILE: ./src/gpio_handler.py =====
+import configparser
+config = configparser.ConfigParser()
+config.read("../config.ini")
+IS_PRODUCTION = config["GENERAL"].getboolean("IS_PRODUCTION")
+
+import time
+import logging
+
+
+logger = logging.getLogger(__name__)
+
+if IS_PRODUCTION:
+    import RPi.GPIO as GPIO
+
+
+class GPIOHandler:
+    def __init__(self, pin=18):
+        self.pin = pin
+        if IS_PRODUCTION:
+            GPIO.setmode(GPIO.BCM)
+            GPIO.setup(self.pin, GPIO.OUT)
+            GPIO.output(self.pin, GPIO.LOW)
+        logger.info(f"GPIO pin {self.pin} set up.")
+
+    def trigger(self):
+        if IS_PRODUCTION:
+            GPIO.output(self.pin, GPIO.HIGH)
+            time.sleep(1)
+            GPIO.output(self.pin, GPIO.LOW)
+        logger.info(f"Triggered GPIO pin {self.pin}.")
+
+    def reset(self):
+        if IS_PRODUCTION:
+            GPIO.output(self.pin, GPIO.LOW)
+        logger.info(f"Reset GPIO pin {self.pin}.")
+
+    def cleanup(self):
+        if IS_PRODUCTION:
+            GPIO.cleanup()
+        logger.info(f"GPIO pin {self.pin} cleaned up.")
+
+
+===== FILE: ./src/buffer.py =====
+from collections import deque
+
+class Buffer:
+    def __init__(self, size):
+        self.size = size
+        self.buffer = deque(maxlen=self.size)
+
+    def add(self, value):
+        self.buffer.append(value)
+
+    def aggregate(self):
+        if len(self.buffer) < self.size:
+            return None
+        return sum(self.buffer) / len(self.buffer)
+
+
+===== FILE: ./src/model_handler.py =====
+import cv2
+import tflite_runtime.interpreter as tflite
+import logging
+import sys
+import numpy as np
+
+logger = logging.getLogger(__name__)
+
+import configparser
+config = configparser.ConfigParser()
+config.read("../config.ini")
+MODEL_PATH = config["GENERAL"]["MODEL_PATH"]
+
+class ModelHandler:
+    def __init__(self, model_path=MODEL_PATH):
+        try:
+            self.interpreter = tflite.Interpreter(model_path=model_path)
+            if self.interpreter is None:
+                raise ValueError(f"Cannot load model from {model_path}")
+        except Exception as e:
+            logger.error(f"Error loading model: {e}")
+            sys.exit(1)
+        self.interpreter.allocate_tensors()
+
+        self.input_details = self.interpreter.get_input_details()
+        self.output_details = self.interpreter.get_output_details()
+
+    def preprocess(self, frame):
+        input_shape = self.input_details[0]['shape']
+        preprocessed_frame = cv2.resize(frame, (input_shape[2], input_shape[1]))
+        preprocessed_frame = preprocessed_frame.astype("float32")
+        preprocessed_frame = (preprocessed_frame / 255.0) - 0.5  # Assuming the model expects input in the range [-0.5, 0.5]
+        preprocessed_frame = preprocessed_frame[np.newaxis, :, :, :]
+        return preprocessed_frame
+
+    def postprocess(self, output_data):
+        confidence = np.max(output_data[0])
+        label = np.argmax(output_data[0])
+        return confidence, label
+
+
+    def run_inference(self, frame):
+        preprocessed_frame = self.preprocess(frame)
+        self.interpreter.set_tensor(self.input_details[0]['index'], preprocessed_frame)
+        self.interpreter.invoke()
+        output_data = self.interpreter.get_tensor(self.output_details[0]['index'])
+        return self.postprocess(output_data)
+
+
+===== FILE: ./src/main.py =====
+import configparser
+import logging
+import threading
+import time
+
+from buffer import Buffer
+from camera_handler import CameraHandler
+from gpio_handler import GPIOHandler
+from model_handler import ModelHandler
+
+# Set up logging
+logger = logging.getLogger(__name__)
+logger.setLevel(logging.INFO)
+
+console_handler = logging.StreamHandler()
+console_handler.setLevel(logging.INFO)
+formatter = logging.Formatter("%(asctime)s - %(levelname)s - %(message)s")
+console_handler.setFormatter(formatter)
+logger.addHandler(console_handler)
+
+# Constants
+config = configparser.ConfigParser()
+config.read("../config.ini")
+
+try:
+    IS_PRODUCTION = config.getboolean("GENERAL", "IS_PRODUCTION")
+except ValueError:
+    logger.error("Unable to read IS_PRODUCTION from the configuration file")
+    exit(1)
+
+# Constants
+try:
+    CONFIDENCE_THRESHOLD = float(config["GENERAL"]["CONFIDENCE_THRESHOLD"])
+    COOLDOWN_TIME = int(config["GENERAL"]["COOLDOWN_TIME"])
+    BUFFER_SIZE = int(config["GENERAL"]["BUFFER_SIZE"])
+
+    if IS_PRODUCTION:
+        CAMERA_SOURCE = int(config["GENERAL"]["CAMERA_ID"])
+    else:
+        CAMERA_SOURCE = str(config["GENERAL"]["VIDEO_PATH"])
+
+    CAMERA_RESOLUTION_WIDTH = int(config["GENERAL"]["CAMERA_RESOLUTION_WIDTH"])
+    CAMERA_RESOLUTION_HEIGHT = int(
+        config["GENERAL"]["CAMERA_RESOLUTION_HIGHT"])
+    GPIO_PIN = int(config["GENERAL"]["GPIO_PIN"])
+except ValueError:
+    logger.error(
+        "Failed to load required constants from the configuration file")
+    exit(1)
+
+
+def trigger_hardware(gpio_handler):
+    gpio_handler.trigger()
+    time.sleep(COOLDOWN_TIME)
+    gpio_handler.reset()
+
+
+def process_frame(frame, model_handler):
+    if frame is None:
+        logger.warning("Unable to read frame from the camera")
+        return 0.0
+    confidence, label = model_handler.run_inference(frame)
+    return confidence if label == 1 else 0.0
+
+
+def main():
+
+    # Initialize handlers
+    gpio_handler = GPIOHandler(pin=GPIO_PIN)
+    camera_handler = CameraHandler(camera_id=CAMERA_SOURCE,
+                                   resolution=(CAMERA_RESOLUTION_WIDTH,
+                                               CAMERA_RESOLUTION_HEIGHT)
+                                   )
+    model_handler = ModelHandler()
+    buffer = Buffer(BUFFER_SIZE)
+
+    last_trigger_time = 0
+    while True:
+        try:
+            # Capture a frame from the camera
+            frame = camera_handler.get_frame()
+        except Exception as e:
+            logger.error(f"Unable to get a frame from the camera: {e}")
+            continue
+
+        if frame is None:
+            time.sleep(0.1)
+            continue
+
+        # Process the frame and get the confidence score and detection status
+        confidence = process_frame(frame, model_handler)
+
+        # Add confidence value to the buffer and check if there's enough confidence
+        buffer.add(confidence)
+        if buffer.aggregate() > CONFIDENCE_THRESHOLD:
+            current_time = time.time()
+            if current_time - last_trigger_time > COOLDOWN_TIME:
+                # Trigger the custom hardware using an event-driven mechanism
+                trigger_thread = threading.Thread(
+                    target=trigger_hardware, args=(gpio_handler,))
+                trigger_thread.start()
+                logging.info(
+                    f"Triggered at {current_time}, confidence: {confidence}")
+                last_trigger_time = current_time
+
+        # Sleep for a short duration to avoid excessive CPU usage
+        time.sleep(0.1)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except KeyboardInterrupt:
+        logging.info("Interrupted, exiting...")
+    except Exception as e:
+        logging.error(f"An error occurred: {e}")
+
+

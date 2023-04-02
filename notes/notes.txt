@@ -1,0 +1,14 @@
+# An agritech company Rukart has approached us and asked us to build a backend embedded software for one of their product. 
+# The purpose of the product is to help Indian farmers handle the monkey menance in their farm by triggering an alert and dummy fire shot whenever it detect any monkey in the farm. 
+# The product is comprised of hardware and software part and powered by solar system and work as a stand alone deployable product in the village farm. 
+# the hardware consists of respberry pi 4b, camera and one custom made hardware which connects through the raspberry pi via GPIO pins and is capable of making loud gun shot noise (by doing some chemical blast) within 90 seconds of detecting signal in GPIO pin. 
+# Our role in this product development is to build software for raspberry pi which runs forever and analyzes the camera input stream. 
+# It analyses the camera stream by processing frames using tflite based monkey detector model (custom trained yolov5s model on monkey dataset). 
+# Before raising the alert via GPIO pin, the software should be confident enough to reduce false positives and false negatives. 
+# As each trigger causes gun shot noise which is a costly chemical reaction and hence false positives should be very minimal 
+# however to make it effective for the farmers, it should have very less false negatives. 
+# To make our software effective we run the yolov5 at frame level however we do aggreegate predictions across consecutive frames to handle noise in the model output and raise trigger only when the system is confident. 
+# Once it raises the trigger, it should not raise any further trigger within 90 seconds 
+# however post 90 seconds, if the monkey is still there, it should raise the trigger again
+# the software should be easy to setup and should have auto recovery feature if it crashes
+# It should run forver as an embedded system
