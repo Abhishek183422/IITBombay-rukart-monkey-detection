@@ -2,15 +2,26 @@ import configparser
 import logging
 import threading
 import time
+import os
 
 from buffer import Buffer
 from camera_handler import CameraHandler
 from gpio_handler import GPIOHandler
 from model_handler import ModelHandler
+from monitor_health import monitor_system_health
+
+from logging.handlers import RotatingFileHandler
 
 # Set up logging
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.INFO)
+
+log_filename = "agritech.log"
+file_handler = RotatingFileHandler(log_filename, maxBytes=10 * 1024 * 1024, backupCount=5)
+file_handler.setLevel(logging.INFO)
+formatter = logging.Formatter("%(asctime)s - %(levelname)s - %(message)s")
+file_handler.setFormatter(formatter)
+logger.addHandler(file_handler)
 
 console_handler = logging.StreamHandler()
 console_handler.setLevel(logging.INFO)
@@ -34,9 +45,16 @@ try:
     COOLDOWN_TIME = int(config["GENERAL"]["COOLDOWN_TIME"])
     BUFFER_SIZE = int(config["GENERAL"]["BUFFER_SIZE"])
     CAMERA_RESOLUTION_WIDTH = int(config["GENERAL"]["CAMERA_RESOLUTION_WIDTH"])
-    CAMERA_RESOLUTION_HEIGHT = int(
-        config["GENERAL"]["CAMERA_RESOLUTION_HIGHT"])
+    CAMERA_RESOLUTION_HEIGHT = int(config["GENERAL"]["CAMERA_RESOLUTION_HIGHT"])
     GPIO_PIN = int(config["GENERAL"]["GPIO_PIN"])
+    
+    if IS_PRODUCTION:
+        CAMERA_ID = int(config["GENERAL"]["CAMERA_ID"])
+        CAMERA_SOURCE = CAMERA_ID
+    else:
+        VIDEO_PATH = str(config["GENERAL"]["VIDEO_PATH"])
+        CAMERA_SOURCE = VIDEO_PATH
+
 except ValueError:
     logger.error(
         "Failed to load required constants from the configuration file")
@@ -57,60 +75,79 @@ def process_frame(frame, model_handler):
     return confidence if label == 1 else 0.0
 
 
-def main():
 
+def restart_system():
+    os.system("sudo reboot")
+
+def main():
     # Initialize handlers
     gpio_handler = GPIOHandler(pin=GPIO_PIN)
-    if IS_PRODUCTION:
-        CAMERA_ID = int(config["GENERAL"]["CAMERA_ID"])
-        camera_handler = CameraHandler(camera_id=CAMERA_ID, resolution=(CAMERA_RESOLUTION_WIDTH, CAMERA_RESOLUTION_HEIGHT))
-    else:
-        VIDEO_PATH = str(config["GENERAL"]["VIDEO_PATH"])
-        camera_handler = CameraHandler(camera_id=VIDEO_PATH, resolution=(CAMERA_RESOLUTION_WIDTH, CAMERA_RESOLUTION_HEIGHT))
-
     model_handler = ModelHandler()
     buffer = Buffer(BUFFER_SIZE)
 
     last_trigger_time = 0
-    while True:
-        try:
-            # Capture a frame from the camera
-            frame = camera_handler.get_frame()
-        except Exception as e:
-            logger.error(f"Unable to get a frame from the camera: {e}")
-            continue
+    with CameraHandler(camera_id=CAMERA_SOURCE, resolution=(CAMERA_RESOLUTION_WIDTH, CAMERA_RESOLUTION_HEIGHT)) as camera_handler:
+        should_restart = False
+        while True:
+            system_health_status = monitor_system_health()
+            if system_health_status == "warning":
+                logger.warning("System under stress , slowing down the processing loop...")
+                time.sleep(1)  # Introduce a delay to slow down the processing
+            elif system_health_status == "critical":
+                logger.critical("Critical system condition, attempting to restart the application...")
+                should_restart = True
+                break
+            
+            try:
+                # Capture a frame from the camera
+                frame = camera_handler.get_frame()
+            except Exception as e:
+                logger.error(f"Unable to get a frame from the camera: {e}")
+                continue
 
-        if frame is None:
+            if frame is None:
+                time.sleep(0.1)
+                continue
+
+            # Process the frame and get the confidence score and detection status
+            confidence = process_frame(frame, model_handler)
+
+            # Add confidence value to the buffer and check if there's enough confidence
+            buffer.add(confidence)
+            if buffer.aggregate() > CONFIDENCE_THRESHOLD:
+                current_time = time.time()
+                if current_time - last_trigger_time > COOLDOWN_TIME:
+                    # Trigger the custom hardware using an event-driven mechanism
+                    trigger_thread = threading.Thread(target=trigger_hardware, args=(gpio_handler,))
+                    trigger_thread.start()
+                    logger.info(f"Triggered at {current_time}, confidence: {confidence}")
+                    last_trigger_time = current_time
+
+            # Sleep for a short duration to avoid excessive CPU usage
             time.sleep(0.1)
-            continue
 
-        # Process the frame and get the confidence score and detection status
-        confidence = process_frame(frame, model_handler)
-
-        # Add confidence value to the buffer and check if there's enough confidence
-        buffer.add(confidence)
-        if buffer.aggregate() > CONFIDENCE_THRESHOLD:
-            current_time = time.time()
-            if current_time - last_trigger_time > COOLDOWN_TIME:
-                # Trigger the custom hardware using an event-driven mechanism
-                trigger_thread = threading.Thread(
-                    target=trigger_hardware, args=(gpio_handler,))
-                trigger_thread.start()
-                logging.info(
-                    f"Triggered at {current_time}, confidence: {confidence}")
-                last_trigger_time = current_time
-
-        # Sleep for a short duration to avoid excessive CPU usage
-        time.sleep(0.1)
+        # Outside the main loop
+        if should_restart:
+            # Perform any necessary cleanup operations here
+            restart_system()
 
 
 if __name__ == "__main__":
     try:
         main()
     except KeyboardInterrupt:
-        logging.info("Interrupted, exiting...")
+        logger.info("Interrupted, exiting...")
     except Exception as e:
-        logging.error(f"An error occurred: {e}")
+        logger.error(f"An error occurred: {e}")
+
+#TODOs:
+"""
+1. add more robustness in agreegate logic using standard deviation, sensiticity and specifity as input, clipping, smoothening etc
+2. save frame whenever there is an alert if appropriate flag is set
+3. save frame every 1 seconds only durng develoment to collect training data from  onsite
+4. Use human feedback to tune the hyper parameters
+5. handle camera disconnects or reconnects
+"""
 
 
         

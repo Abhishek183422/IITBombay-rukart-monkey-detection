@@ -1,6 +1,7 @@
 import cv2
 import logging
 import threading
+logger = logging.getLogger(__name__)
 
 class CameraHandler:
     def __init__(self, camera_id=0, resolution=(640, 480)):
@@ -13,6 +14,12 @@ class CameraHandler:
 
         self._initialize_camera()
         self.start_capture()
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc_value, traceback):
+        self.release()
+
 
     def _initialize_camera(self):
         try:
@@ -22,19 +29,18 @@ class CameraHandler:
             if not self.cap.isOpened():
                 raise ValueError(f"Cannot open camera {self.camera_id}")
         except Exception as e:
-            logging.error(f"Failed to initialize the camera: {e}")
+            logger.error(f"Failed to initialize the camera: {e}")
 
     def _capture_loop(self):
         try:
             while self.running:
                 if not self.cap:
-                    logging.error("Camera not initialized, reinitializing...")
+                    logger.error("Camera not initialized, reinitializing...")
                     self._initialize_camera()
 
                 ret, frame = self.cap.read()
-
                 if not ret:
-                    logging.error("Failed to capture frame, reinitializing camera...")
+                    logger.error("Failed to capture frame, reinitializing camera...")
                     self._initialize_camera()
                 else:
                     with self.lock:

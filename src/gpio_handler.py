@@ -17,24 +17,37 @@ class GPIOHandler:
     def __init__(self, pin=18):
         self.pin = pin
         if IS_PRODUCTION:
-            GPIO.setmode(GPIO.BCM)
-            GPIO.setup(self.pin, GPIO.OUT)
-            GPIO.output(self.pin, GPIO.LOW)
+            try:
+                GPIO.setmode(GPIO.BCM)
+                GPIO.setup(self.pin, GPIO.OUT)
+                GPIO.output(self.pin, GPIO.LOW)
+            except Exception as e:
+                logger.error(f"Failed to initialize GPIO: {e}")
         logger.info(f"GPIO pin {self.pin} set up.")
 
     def trigger(self):
         if IS_PRODUCTION:
-            GPIO.output(self.pin, GPIO.HIGH)
-            time.sleep(1)
-            GPIO.output(self.pin, GPIO.LOW)
+            try:
+                GPIO.output(self.pin, GPIO.HIGH)
+                time.sleep(1)
+                GPIO.output(self.pin, GPIO.LOW)
+            except Exception as e:
+                logger.error(f"Failed to trigger GPIO: {e}")
         logger.info(f"Triggered GPIO pin {self.pin}.")
 
     def reset(self):
         if IS_PRODUCTION:
-            GPIO.output(self.pin, GPIO.LOW)
+            try:
+                GPIO.output(self.pin, GPIO.LOW)
+            except Exception as e:
+                logger.error(f"Failed to reset GPIO: {e}")
+
         logger.info(f"Reset GPIO pin {self.pin}.")
 
     def cleanup(self):
         if IS_PRODUCTION:
-            GPIO.cleanup()
+            try:
+                GPIO.cleanup()
+            except Exception as e:
+                logger.error(f"Failed to clean up GPIO: {e}")
         logger.info(f"GPIO pin {self.pin} cleaned up.")

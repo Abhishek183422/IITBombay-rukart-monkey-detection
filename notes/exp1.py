@@ -30,3 +30,5 @@ def main():
             print("raise alert")
             # ask human for feedback in separate thread and wait for 5 seconds. if he wishes to give any feedback, he will provide the feedback within 5 seconds, 
             # else we should assume that no one is there to provide feedback for this alert.
+        # Question: How can we gather feedback for false negatives ?? and how to tune the performance of the system based on human feedback ?
+        # how can we gather meaningful and quality data for model training ?
