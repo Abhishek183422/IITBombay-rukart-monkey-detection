@@ -25,19 +25,25 @@ class CameraHandler:
             logging.error(f"Failed to initialize the camera: {e}")
 
     def _capture_loop(self):
-        while self.running:
-            if not self.cap:
-                logging.error("Camera not initialized, reinitializing...")
-                self._initialize_camera()
+        try:
+            while self.running:
+                if not self.cap:
+                    logging.error("Camera not initialized, reinitializing...")
+                    self._initialize_camera()
 
-            ret, frame = self.cap.read()
+                ret, frame = self.cap.read()
 
-            if not ret:
-                logging.error("Failed to capture frame, reinitializing camera...")
-                self._initialize_camera()
-            else:
-                with self.lock:
-                    self.frame = frame
+                if not ret:
+                    logging.error("Failed to capture frame, reinitializing camera...")
+                    self._initialize_camera()
+                else:
+                    with self.lock:
+                        self.frame = frame
+        finally:
+            if self.cap:
+                self.cap.release()
+                self.cap = None
+
 
     def start_capture(self):
         self.running = True

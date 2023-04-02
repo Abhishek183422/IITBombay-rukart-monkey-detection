@@ -6,6 +6,7 @@ RPi.GPIO==0.7.1
 numpy
 pytest
 
+
 ===== FILE: ./install.sh =====
 #!/bin/bash
 

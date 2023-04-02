@@ -2,6 +2,12 @@
 
 set -e
 
+if [ "$EUID" -ne 0 ]; then
+    echo "Please run the script as root or with sudo."
+    exit 1
+fi
+
+
 # Function to handle errors and display an error message
 error() {
     echo "Error: $1"
@@ -44,7 +50,7 @@ ExecStart=/bin/bash -c 'cd $(dirname $(readlink -f $0)) && source venv/bin/activ
 StandardOutput=inherit
 StandardError=inherit
 Restart=always
-RestartSec=5
+RestartSec=10
 
 [Install]
 WantedBy=multi-user.target

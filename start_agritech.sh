@@ -1,4 +1,4 @@
 #!/bin/bash
-cd /path/to/agritech_project
+cd "$(dirname "$0")"
 source venv/bin/activate
 exec python src/main.py

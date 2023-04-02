@@ -11,4 +11,7 @@ class Buffer:
     def aggregate(self):
         if len(self.buffer) < self.size:
             return None
-        return sum(self.buffer) / len(self.buffer)
+        weights = [i + 1 for i in range(self.size)]
+        weighted_sum = sum([value * weight for value, weight in zip(self.buffer, weights)])
+        total_weight = sum(weights)
+        return weighted_sum / total_weight

@@ -33,12 +33,6 @@ try:
     CONFIDENCE_THRESHOLD = float(config["GENERAL"]["CONFIDENCE_THRESHOLD"])
     COOLDOWN_TIME = int(config["GENERAL"]["COOLDOWN_TIME"])
     BUFFER_SIZE = int(config["GENERAL"]["BUFFER_SIZE"])
-
-    if IS_PRODUCTION:
-        CAMERA_SOURCE = int(config["GENERAL"]["CAMERA_ID"])
-    else:
-        CAMERA_SOURCE = str(config["GENERAL"]["VIDEO_PATH"])
-
     CAMERA_RESOLUTION_WIDTH = int(config["GENERAL"]["CAMERA_RESOLUTION_WIDTH"])
     CAMERA_RESOLUTION_HEIGHT = int(
         config["GENERAL"]["CAMERA_RESOLUTION_HIGHT"])
@@ -67,10 +61,13 @@ def main():
 
     # Initialize handlers
     gpio_handler = GPIOHandler(pin=GPIO_PIN)
-    camera_handler = CameraHandler(camera_id=CAMERA_SOURCE,
-                                   resolution=(CAMERA_RESOLUTION_WIDTH,
-                                               CAMERA_RESOLUTION_HEIGHT)
-                                   )
+    if IS_PRODUCTION:
+        CAMERA_ID = int(config["GENERAL"]["CAMERA_ID"])
+        camera_handler = CameraHandler(camera_id=CAMERA_ID, resolution=(CAMERA_RESOLUTION_WIDTH, CAMERA_RESOLUTION_HEIGHT))
+    else:
+        VIDEO_PATH = str(config["GENERAL"]["VIDEO_PATH"])
+        camera_handler = CameraHandler(camera_id=VIDEO_PATH, resolution=(CAMERA_RESOLUTION_WIDTH, CAMERA_RESOLUTION_HEIGHT))
+
     model_handler = ModelHandler()
     buffer = Buffer(BUFFER_SIZE)
 
@@ -114,3 +111,6 @@ if __name__ == "__main__":
         logging.info("Interrupted, exiting...")
     except Exception as e:
         logging.error(f"An error occurred: {e}")
+
+
+        
