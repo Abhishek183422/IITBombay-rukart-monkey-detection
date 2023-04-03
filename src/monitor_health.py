@@ -1,7 +1,5 @@
 import psutil
-import logging
-
-logger = logging.getLogger(__name__)
+from utils import logger
 
 def check_temperature():
     temp_status = "normal"
@@ -9,10 +7,13 @@ def check_temperature():
         temperatures = psutil.sensors_temperatures()
         for name, entries in temperatures.items():
             for entry in entries:
-                if entry.current >= entry.high:
-                    temp_status = "critical"
-                elif entry.current >= entry.critical - 10:
-                    temp_status = "warning"
+                if entry.high and entry.current:
+                    if entry.current >= entry.high:
+                        temp_status = "critical"
+                    elif entry.current >= entry.critical - 10:
+                        temp_status = "warning"
+                else:
+                    logger.warning(f"Failed to read current and high values of temperature for {entry}")
     except Exception as e:
         logger.error(f"Failed to check temperature: {e}")
     return temp_status
