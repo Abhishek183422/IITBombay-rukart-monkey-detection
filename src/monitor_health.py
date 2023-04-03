@@ -13,7 +13,8 @@ def check_temperature():
                     elif entry.current >= entry.critical - 10:
                         temp_status = "warning"
                 else:
-                    logger.warning(f"Failed to read current and high values of temperature for {entry}")
+                    # logger.warning(f"Failed to read current and high values of temperature for {entry}")
+                    pass
     except Exception as e:
         logger.error(f"Failed to check temperature: {e}")
     return temp_status
