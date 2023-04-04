@@ -1,14 +1,10 @@
-import configparser
-config = configparser.ConfigParser()
-config.read("../config.ini")
-IS_PRODUCTION = config["GENERAL"].getboolean("IS_PRODUCTION")
-
 import time
-import logging
+from utils import load_config, logger
 
 
-logger = logging.getLogger(__name__)
+config = load_config()
 
+IS_PRODUCTION = config["GENERAL"].getboolean("IS_PRODUCTION")
 if IS_PRODUCTION:
     import RPi.GPIO as GPIO
 

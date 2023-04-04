@@ -1,7 +1,6 @@
-import configparser
-import logging
 import threading
 import time
+from datetime import datetime
 import os
 
 from buffer import Buffer
@@ -9,29 +8,14 @@ from camera_handler import CameraHandler
 from gpio_handler import GPIOHandler
 from model_handler import ModelHandler
 from monitor_health import monitor_system_health
+from utils import load_config, logger
+from pathlib import Path
 
-from logging.handlers import RotatingFileHandler
+import cv2
 
-# Set up logging
-logger = logging.getLogger(__name__)
-logger.setLevel(logging.INFO)
-
-log_filename = "agritech.log"
-file_handler = RotatingFileHandler(log_filename, maxBytes=10 * 1024 * 1024, backupCount=5)
-file_handler.setLevel(logging.INFO)
-formatter = logging.Formatter("%(asctime)s - %(levelname)s - %(message)s")
-file_handler.setFormatter(formatter)
-logger.addHandler(file_handler)
-
-console_handler = logging.StreamHandler()
-console_handler.setLevel(logging.INFO)
-formatter = logging.Formatter("%(asctime)s - %(levelname)s - %(message)s")
-console_handler.setFormatter(formatter)
-logger.addHandler(console_handler)
 
 # Constants
-config = configparser.ConfigParser()
-config.read("../config.ini")
+config = load_config()
 
 try:
     IS_PRODUCTION = config.getboolean("GENERAL", "IS_PRODUCTION")
@@ -45,8 +29,9 @@ try:
     COOLDOWN_TIME = int(config["GENERAL"]["COOLDOWN_TIME"])
     BUFFER_SIZE = int(config["GENERAL"]["BUFFER_SIZE"])
     CAMERA_RESOLUTION_WIDTH = int(config["GENERAL"]["CAMERA_RESOLUTION_WIDTH"])
-    CAMERA_RESOLUTION_HEIGHT = int(config["GENERAL"]["CAMERA_RESOLUTION_HIGHT"])
+    CAMERA_RESOLUTION_HEIGHT = int(config["GENERAL"]["CAMERA_RESOLUTION_HEIGHT"])
     GPIO_PIN = int(config["GENERAL"]["GPIO_PIN"])
+    MONKEY_INDEX = config["GENERAL"].getint("MONKEY_INDEX")
     
     if IS_PRODUCTION:
         CAMERA_ID = int(config["GENERAL"]["CAMERA_ID"])
@@ -72,7 +57,16 @@ def process_frame(frame, model_handler):
         logger.warning("Unable to read frame from the camera")
         return 0.0
     confidence, label = model_handler.run_inference(frame)
-    return confidence if label == 1 else 0.0
+    if not IS_PRODUCTION:
+        fname = f'{Path(CAMERA_SOURCE).name}_{datetime.now().strftime("%d_%m_%y_%H_%M_%S")}_conf_{confidence}_lbl_{label}.jpg'
+        fpath = Path(f"data/images/{fname}")
+        if not fpath.parent.exists():
+            print(fpath.resolve())
+
+        print(fpath, frame.shape)
+        cv2.imwrite(str(fpath),frame)
+    print(f"process frame: C:{confidence} LBL{label} and monkey index: {MONKEY_INDEX}")
+    return confidence if label == MONKEY_INDEX else 0.0
 
 
 
@@ -102,7 +96,7 @@ def main():
                 # Capture a frame from the camera
                 frame = camera_handler.get_frame()
             except Exception as e:
-                logger.error(f"Unable to get a frame from the camera: {e}")
+                logger.exception(f"Unable to get a frame from the camera: {e}")
                 continue
 
             if frame is None:
@@ -114,6 +108,7 @@ def main():
 
             # Add confidence value to the buffer and check if there's enough confidence
             buffer.add(confidence)
+            print(f"buffer agreegate: {buffer.aggregate()} and self.buffer: {buffer.buffer} conf: {confidence}")
             if buffer.aggregate() > CONFIDENCE_THRESHOLD:
                 current_time = time.time()
                 if current_time - last_trigger_time > COOLDOWN_TIME:
@@ -138,7 +133,7 @@ if __name__ == "__main__":
     except KeyboardInterrupt:
         logger.info("Interrupted, exiting...")
     except Exception as e:
-        logger.error(f"An error occurred: {e}")
+        logger.exception(f"An error occurred while calling main function: {e}")
 
 #TODOs:
 """
