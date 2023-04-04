@@ -145,8 +145,11 @@ if __name__ == "__main__":
 1. add more robustness in agreegate logic using standard deviation, sensiticity and specifity as input, clipping, smoothening etc
 2. save frame whenever there is an alert if appropriate flag is set
 3. save frame every 1 seconds only durng develoment to collect training data from  onsite
-4. Use human feedback to tune the hyper parameters
-5. handle camera disconnects or reconnects
+4. Use human feedback to auto-tune the hyper parameters (sensitivity, specificity)
+5. A health and alert dashboard
+7. A green and red led signal for system/software health
+8. remote model upgrade
+9. send whatsapp alert with image snapshot or atleast save it (last 30 days)
 """
 
 
