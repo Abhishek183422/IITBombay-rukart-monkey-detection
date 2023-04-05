@@ -6,7 +6,7 @@ import os
 from buffer import Buffer
 from camera_handler import CameraHandler
 from gpio_handler import GPIOHandler
-from model_handler import ModelHandler
+from model_handler import create_model_handler
 from monitor_health import monitor_system_health
 from utils import load_config, logger
 from pathlib import Path
@@ -32,7 +32,8 @@ try:
     CAMERA_RESOLUTION_HEIGHT = int(config["GENERAL"]["CAMERA_RESOLUTION_HEIGHT"])
     GPIO_PIN = int(config["GENERAL"]["GPIO_PIN"])
     MONKEY_INDEX = config["GENERAL"].getint("MONKEY_INDEX")
-    
+    MODEL_PATH = config["GENERAL"]["MODEL_PATH"]
+    ML_MODEL_TYPE = config["GENERAL"]["ML_MODEL_TYPE"]
     if IS_PRODUCTION:
         CAMERA_ID = int(config["GENERAL"]["CAMERA_ID"])
         CAMERA_SOURCE = CAMERA_ID
@@ -44,6 +45,8 @@ except ValueError:
     logger.error(
         "Failed to load required constants from the configuration file")
     exit(1)
+except:
+    logger.exception("unable to load values from config")
 
 
 def trigger_hardware(gpio_handler):
@@ -61,6 +64,7 @@ def process_frame(frame, model_handler):
         fname = f'{Path(CAMERA_SOURCE).name}_{datetime.now().strftime("%d_%m_%y_%H_%M_%S")}_conf_{confidence}_lbl_{label}.jpg'
         fpath = Path(f"data/images/{fname}")
         if not fpath.parent.exists():
+            fpath.mkdir(exist_ok=True, parents=True)
             print(fpath.resolve())
 
         print(fpath, frame.shape)
@@ -76,7 +80,7 @@ def restart_system():
 def main():
     # Initialize handlers
     gpio_handler = GPIOHandler(pin=GPIO_PIN)
-    model_handler = ModelHandler()
+    model_handler = model_handler = create_model_handler(ML_MODEL_TYPE, MODEL_PATH, MONKEY_INDEX) #ModelHandler()
     buffer = Buffer(BUFFER_SIZE)
 
     last_trigger_time = 0

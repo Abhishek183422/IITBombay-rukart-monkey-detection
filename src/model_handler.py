@@ -1,20 +1,43 @@
 import cv2
 import numpy as np
-import tflite_runtime.interpreter as tflite
-from utils import load_config, logger
-config = load_config()
+from utils import logger
 
-MODEL_PATH = config["GENERAL"]["MODEL_PATH"]
-MONKEY_INDEX = config["GENERAL"].getint("MONKEY_INDEX")
 
-class ModelHandler:
-    def __init__(self, model_path=MODEL_PATH, monkey_index = 1):
+
+
+# model_handler.py
+import abc
+
+# Add a function to create the appropriate ModelHandler based on the ML_MODEL_TYPE value
+def create_model_handler(model_type, model_path, monkey_index):
+    if model_type == "tflite":
+        return TFLiteModelHandler(model_path, monkey_index)
+    # elif model_type == "onnx":
+    #     return ONNXModelHandler(model_path, monkey_index)
+    else:
+        raise ValueError(f"Unsupported model type: {model_type}")
+
+class ModelHandler(abc.ABC):
+    def __init__(self, model_path, monkey_index):
         self.model_path = model_path
         self.monkey_index = monkey_index
+
+    @abc.abstractmethod
+    def _preprocess(self, frame):
+        pass
+
+    @abc.abstractmethod
+    def run_inference(self, frame):
+        pass
+
+class TFLiteModelHandler(ModelHandler):
+    def __init__(self, model_path, monkey_index):
+        super().__init__(model_path, monkey_index)
         self.interpreter = None
         self.input_details = None
         self.output_details = None
-
+        self.model_input_size = 640  # 640 x 640
+        import tflite_runtime.interpreter as tflite
         try:
             self.interpreter = tflite.Interpreter(model_path=self.model_path)
             self.interpreter.allocate_tensors()
@@ -26,8 +49,8 @@ class ModelHandler:
     def _preprocess(self, frame):
         try:
             # frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-            NEW_SIZE = 640
-            img = cv2.resize(frame, (NEW_SIZE,NEW_SIZE))
+            
+            img = cv2.resize(frame, ( self.model_input_size, self.model_input_size))
             img = img / 255.
             img = np.expand_dims(img, axis=0).astype(np.float32)
             img = np.transpose(img, [0, 3, 1, 2]) # Transpose the input tensor to (1, 3, 640, 640) 
