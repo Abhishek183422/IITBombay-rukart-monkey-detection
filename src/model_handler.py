@@ -1,5 +1,7 @@
 import cv2
 import numpy as np
+from PIL import Image
+
 from utils import logger
 
 
@@ -12,6 +14,8 @@ import abc
 def create_model_handler(model_type, model_path, monkey_index):
     if model_type == "tflite":
         return TFLiteModelHandler(model_path, monkey_index)
+    elif model_type == "automl_tflite":
+        return AutoMLTFLiteModelHandler(model_path, monkey_index)
     # elif model_type == "onnx":
     #     return ONNXModelHandler(model_path, monkey_index)
     else:
@@ -73,6 +77,85 @@ class TFLiteModelHandler(ModelHandler):
             best_label = None
 
             for i, (batch_id, x0, y0, x1, y1, cls_id, score) in enumerate(output_data):
+                # Check if the label is 1 (monkey) and confidence is higher than the best seen so far
+                if cls_id == self.monkey_index and score > best_confidence:
+                    best_confidence = score
+                    best_label = cls_id
+            return best_confidence, best_label
+
+        except Exception as e:
+            logger.exception(f"Failed to run inference on the frame: {e}")
+            return 0.0, None
+
+
+class AutoMLTFLiteModelHandler(ModelHandler):
+    def __init__(self, model_path, monkey_index):
+        super().__init__(model_path, monkey_index)
+        self.interpreter = None
+        self.input_details = None
+        self.output_details = None
+        self.model_input_size = 640  # 640 x 640
+        import tflite_runtime.interpreter as tflite
+        try:
+            self.interpreter = tflite.Interpreter(model_path=self.model_path)
+            self.interpreter.allocate_tensors()
+            
+            self.input_details = self.interpreter.get_input_details()
+            self.output_details = self.interpreter.get_output_details()
+            
+            _, input_height, input_width, _ = self.input_details[0]['shape']
+            self.input_size = (input_height, input_width)
+            
+        except Exception as e:
+            logger.exception(f"Failed to initialize the model: {e}")
+
+
+    def _preprocess(self, frame):
+        try:
+            frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+            img = Image.fromarray(frame)
+            img = img.resize(self.input_size, Image.ANTIALIAS)
+            resized_img = np.array(img, dtype=np.uint8)
+            resized_img = np.expand_dims(resized_img, axis=0)
+
+            return resized_img
+        except Exception as e:
+            logger.exception(f"Failed to preprocess the frame: {e}")
+            return None
+
+
+    def set_input_tensor(self, image):
+        """Set the input tensor."""
+        tensor_index = self.interpreter.get_input_details()[0]['index']
+        input_tensor = self.interpreter.tensor(tensor_index)()[0]
+        input_tensor[:, :] = image
+
+    def get_output_tensor(self, index):
+        """Retur the output tensor at the given index."""
+        output_details = self.interpreter.get_output_details()[index]
+        tensor = np.squeeze(
+            self.interpreter.get_tensor(output_details['index']))
+        return tensor
+    
+    def run_inference(self, frame):
+        try:
+            input_data = self._preprocess(frame)
+            if input_data is None:
+                return 0.0, None
+            self.set_input_tensor(input_data)
+            self.interpreter.invoke()
+            # Get the boxes, objectness, and class scores from the output data
+            boxes = self.get_output_tensor(0)
+            classes = self.get_output_tensor(1)
+            scores = self.get_output_tensor(2)
+            count = int(self.get_output_tensor(3))
+            
+            output_data = zip(boxes,classes,scores)
+            # Process the model's output
+            best_confidence = 0.0
+            best_label = None
+
+            for i, ( (x0, y0, x1, y1), cls_id, score) in enumerate(output_data):
                 # Check if the label is 1 (monkey) and confidence is higher than the best seen so far
                 if cls_id == self.monkey_index and score > best_confidence:
                     best_confidence = score
