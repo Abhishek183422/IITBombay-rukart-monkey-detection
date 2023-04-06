@@ -1,0 +1,40 @@
+.
+├── agritech.log
+├── config.ini
+├── data
+│   ├── alert
+│   └── images
+├── directory_structure.txt
+├── install.sh
+├── model
+│   ├── automl-monkey-detect.tflite
+│   └── MDModel.tflite
+├── notes
+│   ├── buffer_v0.py
+│   ├── dump.txt
+│   ├── dump_v0.txt
+│   ├── exp1.py
+│   ├── list_all_content.sh
+│   └── notes.txt
+├── README.md
+├── requirements.txt
+├── src
+│   ├── buffer.py
+│   ├── camera_handler.py
+│   ├── gpio_handler.py
+│   ├── main.py
+│   ├── model_handler.py
+│   ├── monitor_health.py
+│   ├── __pycache__
+│   ├── tests
+│   └── utils.py
+├── start_agritech.sh
+└── venv
+    ├── bin
+    ├── include
+    ├── lib
+    ├── lib64 -> lib
+    ├── pyvenv.cfg
+    └── share
+
+14 directories, 23 files
