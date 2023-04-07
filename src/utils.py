@@ -32,7 +32,7 @@ def get_start_message(data):
 
     {data}
 
-    {'-' * 63}
+    {'-' * 100}
     """
     return pattern
 
@@ -79,6 +79,6 @@ def format_dict(data):
         for key, value in data[section].items():
             msg = msg + f"{str(key):<{max_key_length}}  {str(value):>{max_value_length}}\n"
     
-    msg = msg + f"\n{'-'*63}\n\n"
+    # msg = msg + f"\n{'-'*63}\n\n"
     return msg
 
