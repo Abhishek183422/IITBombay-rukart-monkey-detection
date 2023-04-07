@@ -1,6 +1,7 @@
 import configparser
 from pathlib import Path
 import logging
+import cv2
 
 import logging
 from logging.handlers import RotatingFileHandler
@@ -81,4 +82,12 @@ def format_dict(data):
     
     # msg = msg + f"\n{'-'*63}\n\n"
     return msg
+
+
+def draw_bbox(frame, box, label, confidence):
+    x0, y0, x1, y1 = box
+    cv2.rectangle(frame, (int(x0), int(y0)), (int(x1), int(y1)), (255, 0, 0), 2)
+    text = f"{label}: {confidence:.2f}"
+    cv2.putText(frame, text, (int(x0), int(y0 - 5)), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 0, 0), 2)
+
 

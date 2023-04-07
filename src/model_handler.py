@@ -35,7 +35,7 @@ class ModelHandler(abc.ABC):
         pass
 
     @abc.abstractmethod
-    def run_inference(self, frame: np.ndarray) -> Tuple[float, Union[int, None]]:
+    def run_inference(self, frame: np.ndarray) -> Tuple[float, Union[int, None], Union[Tuple[float, float, float, float], None] ]:
         pass
 
     def log_fps(self):
@@ -96,11 +96,12 @@ class TFLiteModelHandler(ModelHandler):
                 if cls_id == self.monkey_index and score > best_confidence:
                     best_confidence = score
                     best_label = cls_id
-            return best_confidence, best_label
+                    best_box = (x0, y0, x1, y1)
+            return best_confidence, best_label, best_box
 
         except Exception as e:
             logger.exception(f"Failed to run inference on the frame: {e}")
-            return 0.0, None
+            return 0.0, None, None
 
 
 class AutoMLTFLiteModelHandler(ModelHandler):
@@ -175,8 +176,9 @@ class AutoMLTFLiteModelHandler(ModelHandler):
                 if cls_id == self.monkey_index and score > best_confidence:
                     best_confidence = score
                     best_label = cls_id
-            return best_confidence, best_label
+                    best_box =  (x0, y0, x1, y1)
+            return best_confidence, best_label, best_box
 
         except Exception as e:
             logger.exception(f"Failed to run inference on the frame: {e}")
-            return 0.0, None
+            return 0.0, None, None

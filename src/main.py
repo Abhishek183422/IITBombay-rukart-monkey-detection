@@ -4,7 +4,7 @@ from datetime import datetime
 import os
 from pathlib import Path
 import cv2
-from utils import load_config, logger, get_start_message, format_dict
+from utils import load_config, logger, get_start_message, format_dict, draw_bbox
 # Constants
 config = load_config()
 logger.info(get_start_message(format_dict(config)))
@@ -37,7 +37,7 @@ try:
     MODEL_PATH = config["GENERAL"]["MODEL_PATH"]
     ML_MODEL_TYPE = config["GENERAL"]["ML_MODEL_TYPE"]
     SAVE_ALERT = config.getboolean("GENERAL", "SAVE_ALERT")
-    SAVE_FRAME = config.getboolean("GENERAL", "SAVE_FRAME")
+    SAVE_DETECTED_FRAME = config.getboolean("GENERAL", "SAVE_DETECTED_FRAME")
     
     if IS_PRODUCTION:
         CAMERA_ID = int(config["GENERAL"]["CAMERA_ID"])
@@ -72,16 +72,15 @@ def process_frame(frame, model_handler):
     if frame is None:
         logger.warning("Unable to read frame from the camera")
         return 0.0
-    confidence, label = model_handler.run_inference(frame)
+    confidence, label, box = model_handler.run_inference(frame)
     model_handler.log_fps()
-    if SAVE_FRAME:
+    if SAVE_DETECTED_FRAME and label == MONKEY_INDEX:
+        draw_bbox(frame, box, "Monkey", confidence)
         fname = f'{Path(str(CAMERA_SOURCE)).name}_{datetime.now().strftime("%d_%m_%y_%H_%M_%S")}_conf_{confidence}_lbl_{label}.jpg'
         fpath = Path(f"data/images/{fname}")
         if not fpath.parent.exists():
             fpath.mkdir(exist_ok=True, parents=True)
             print(fpath.resolve())
-
-        print(fpath, frame.shape)
         cv2.imwrite(str(fpath),frame)
     print(f"process frame: C:{confidence} LBL{label} and monkey index: {MONKEY_INDEX}")
     return confidence if label == MONKEY_INDEX else 0.0
