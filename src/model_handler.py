@@ -1,6 +1,8 @@
 import cv2
 import numpy as np
 from PIL import Image
+import time
+from typing import Tuple, Union
 
 from utils import logger
 
@@ -22,17 +24,30 @@ def create_model_handler(model_type, model_path, monkey_index):
         raise ValueError(f"Unsupported model type: {model_type}")
 
 class ModelHandler(abc.ABC):
-    def __init__(self, model_path, monkey_index):
+    def __init__(self, model_path: str, monkey_index: int):
         self.model_path = model_path
         self.monkey_index = monkey_index
+        self.start_time = None
+        self.frame_count = 0
 
     @abc.abstractmethod
-    def _preprocess(self, frame):
+    def _preprocess(self, frame: np.ndarray) -> np.ndarray:
         pass
 
     @abc.abstractmethod
-    def run_inference(self, frame):
+    def run_inference(self, frame: np.ndarray) -> Tuple[float, Union[int, None]]:
         pass
+
+    def log_fps(self):
+        if self.start_time is None:
+            self.start_time = time.time()
+        self.frame_count += 1
+        elapsed_time = time.time() - self.start_time
+        if elapsed_time >= 1.0:  # Log FPS every second
+            fps = self.frame_count / elapsed_time
+            logger.info(f"FPS: {fps:.2f}")
+            self.start_time = time.time()
+            self.frame_count = 0
 
 class TFLiteModelHandler(ModelHandler):
     def __init__(self, model_path, monkey_index):

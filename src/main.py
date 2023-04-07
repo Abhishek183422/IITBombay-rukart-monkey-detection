@@ -61,7 +61,7 @@ def trigger_hardware(gpio_handler):
     gpio_handler.reset()
 
 def save_alert(frame):
-    fname = f'alaert_{Path(str(CAMERA_SOURCE)).name}_{datetime.now().strftime("%d_%m_%y_%H_%M_%S")}.jpg'
+    fname = f'alert_{Path(str(CAMERA_SOURCE)).name}_{datetime.now().strftime("%d_%m_%y_%H_%M_%S")}.jpg'
     fpath = Path(f"data/alert/{fname}")
     if not fpath.parent.exists():
         fpath.mkdir(exist_ok=True, parents=True)
@@ -73,6 +73,7 @@ def process_frame(frame, model_handler):
         logger.warning("Unable to read frame from the camera")
         return 0.0
     confidence, label = model_handler.run_inference(frame)
+    model_handler.log_fps()
     if SAVE_FRAME:
         fname = f'{Path(str(CAMERA_SOURCE)).name}_{datetime.now().strftime("%d_%m_%y_%H_%M_%S")}_conf_{confidence}_lbl_{label}.jpg'
         fpath = Path(f"data/images/{fname}")
