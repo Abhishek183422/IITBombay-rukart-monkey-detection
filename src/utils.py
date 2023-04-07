@@ -75,6 +75,9 @@ def format_dict(data):
 
     # Print each key-value pair in a row
     for key, value in data.items():
+        if isinstance(value, dict):
+            msg = msg + f"[ {key} ]\n"
+            msg = msg + format_dict(value)
         msg = msg + f"{str(key):<{max_key_length}}  {str(value):>{max_value_length}}\n"
     
     msg = msg + f"\n{'-'*63}\n\n"
