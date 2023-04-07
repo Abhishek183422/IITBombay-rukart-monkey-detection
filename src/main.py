@@ -2,22 +2,21 @@ import threading
 import time
 from datetime import datetime
 import os
+from pathlib import Path
+import cv2
+from utils import load_config, logger, get_start_message, format_dict
+# Constants
+config = load_config()
+logger.info(get_start_message(format_dict(config)))
 
 from buffer import Buffer
 from camera_handler import CameraHandler
 from gpio_handler import GPIOHandler
 from model_handler import create_model_handler
 from monitor_health import monitor_system_health
-from utils import load_config, logger, get_start_message, format_dict
-from pathlib import Path
-
-import cv2
 
 
-# Constants
-config = load_config()
 
-logger.info(get_start_message(format_dict(config)))
 
 try:
     IS_PRODUCTION = config.getboolean("GENERAL", "IS_PRODUCTION")

@@ -68,17 +68,16 @@ def load_config():
 
 def format_dict(data):
     # Get the maximum length of the keys and values
-    max_key_length = max(len(str(key)) for key in data.keys())
-    max_value_length = max(len(str(value)) for value in data.values())
+    max_key_length = max(len(str(key)) for key in data.keys())*3
+    max_value_length = max(len(str(value)) for value in data.values())*5
     # Print the table headers
-    msg = f"{'Key':<{max_key_length}}  {'Value':>{max_value_length}}\n"
+    msg = f"\n"
 
     # Print each key-value pair in a row
-    for key, value in data.items():
-        if isinstance(value, dict):
-            msg = msg + f"[ {key} ]\n"
-            msg = msg + format_dict(value)
-        msg = msg + f"{str(key):<{max_key_length}}  {str(value):>{max_value_length}}\n"
+    for section in data.sections():
+        msg = msg + f"[ {section} ]\n"
+        for key, value in data[section].items():
+            msg = msg + f"{str(key):<{max_key_length}}  {str(value):>{max_value_length}}\n"
     
     msg = msg + f"\n{'-'*63}\n\n"
     return msg
