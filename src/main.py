@@ -20,7 +20,7 @@ from monitor_health import monitor_system_health
 
 try:
     IS_PRODUCTION = config.getboolean("GENERAL", "IS_PRODUCTION")
-    print(f"Type of production flag: {type(IS_PRODUCTION)} and value: {IS_PRODUCTION}")
+    
 except ValueError:
     logger.error("Unable to read IS_PRODUCTION from the configuration file")
     exit(1)
@@ -168,6 +168,7 @@ if __name__ == "__main__":
 7. A green and red led signal for system/software health
 8. remote model upgrade
 9. send whatsapp alert with image snapshot or atleast save it (last 30 days)
+10. error handling
 """
 
 

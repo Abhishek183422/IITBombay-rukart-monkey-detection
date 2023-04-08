@@ -1,6 +1,7 @@
 from collections import deque
 from utils import logger
 
+#TODO: add frames and predictions boxes as well. so that best frame could be saved with annotations
 class Buffer:
     def __init__(self, size):
         self.size = size
