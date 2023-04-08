@@ -14,12 +14,17 @@ class GPIOHandler:
         self.pin = pin
         if IS_PRODUCTION:
             try:
+                logger.info("GPIO pin setup started..")
                 GPIO.setmode(GPIO.BCM)
                 GPIO.setup(self.pin, GPIO.OUT)
                 GPIO.output(self.pin, GPIO.LOW)
+                logger.info(f"GPIO pin {self.pin} set up complete.")
             except Exception as e:
-                logger.error(f"Failed to initialize GPIO: {e}")
-        logger.info(f"GPIO pin {self.pin} set up.")
+                logger.exception(f"Failed to initialize GPIO: {e}")
+                
+            
+        else:
+            logger.info("Log messsages will simulate GPIO pins")
 
     def trigger(self):
         if IS_PRODUCTION:
