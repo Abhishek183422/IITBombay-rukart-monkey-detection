@@ -5,6 +5,8 @@ from utils import load_config, logger
 config = load_config()
 
 IS_PRODUCTION = config["GENERAL"].getboolean("IS_PRODUCTION")
+ALERT_SIGNAL_DURATION = config["GENERAL"].getint("ALERT_SIGNAL_DURATION")
+
 if IS_PRODUCTION:
     import RPi.GPIO as GPIO
 
@@ -25,7 +27,7 @@ class GPIOHandler:
         if IS_PRODUCTION:
             try:
                 GPIO.output(self.pin, GPIO.HIGH)
-                time.sleep(1)
+                time.sleep(ALERT_SIGNAL_DURATION)
                 GPIO.output(self.pin, GPIO.LOW)
             except Exception as e:
                 logger.error(f"Failed to trigger GPIO: {e}")
