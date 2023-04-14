@@ -1,0 +1,8 @@
+opencv-python==4.5.4.58
+opencv-python-headless==4.5.4.58
+tflite-runtime
+RPi.GPIO==0.7.1
+psutil==5.9.0
+numpy
+pytest
+pillow

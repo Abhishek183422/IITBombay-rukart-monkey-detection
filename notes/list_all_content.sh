@@ -1,0 +1,1 @@
+find . -type f \( -iname "*.py" -o -iname "*.txt" -o -iname "*.md" -o -iname "*.sh" \) -not -path "*venv/*" -not -path "*model_weights/*" -not -path "*data/*" -not -path "*notes/*"  -exec echo "===== FILE: {} =====" \; -exec cat {} \; -exec printf  "\n\n" \; > ./notes/dump.txt
